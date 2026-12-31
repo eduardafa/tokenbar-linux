@@ -11,7 +11,7 @@ AI coding plan limits and spend in your Linux panel. A [CodexBar](https://codexb
 ## What it shows
 
 - **Panel:** the TokenBar icon. Click it for the popup.
-- **Popup:** limits with reset countdowns and pace, spend today and over 30 days, and daily cost by model
+- **Popup:** limits with reset countdowns and pace, spend today and over 30 days, and daily cost by model. It shows Claude, or Codex if Claude isn't set up or is turned off in *Settings*. The dashboard and CLI show both.
 - **Notifications**, like CodexBar's: usage at 80% and 95%, pace warnings ("may run out in 40m, before it resets"), session depleted and restored, limit resets (off by default) and sign-in needed. Each one has its own switch in *Settings*.
 - **Providers:** Claude (Pro/Max, via your Claude Code login) and Codex (via your Codex CLI login)
 
@@ -85,6 +85,7 @@ tokenbar usage                                  # terminal output (--json for sc
 ```bash
 python3 -m tokenbar usage                  # run from the repo
 TOKENBAR_DEMO=1 python3 -m tokenbar        # demo data
+(cd applet && cargo test --release)        # check that the popup fits without clipping
 scripts/release.sh                         # build a release tarball into dist/
 ```
 
