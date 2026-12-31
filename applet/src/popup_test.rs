@@ -5,6 +5,8 @@ use serde_json::json;
 
 use super::*;
 
+const LIBCOSMIC_POPUP_MAX_HEIGHT: f32 = 1000.0;
+
 fn model(name: &str) -> serde_json::Value {
     json!({
         "name": name, "cost": 888.88, "tokens": 888_800_000_u64, "input": 888_800, "output": 888_800,
@@ -57,6 +59,12 @@ fn popup_height(providers: Vec<Provider>) -> f32 {
 }
 
 const MODELS: [&str; 4] = ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5", "Fable 5.2"];
+
+#[test]
+fn busy_day_fits_without_clipping() {
+    let height = popup_height(vec![claude(&MODELS)]);
+    assert!(height <= LIBCOSMIC_POPUP_MAX_HEIGHT, "popup is {height} px tall");
+}
 
 #[test]
 fn second_provider_does_not_change_the_popup() {

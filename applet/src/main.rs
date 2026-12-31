@@ -20,7 +20,8 @@ use data::{fmt_duration, fmt_money, fmt_tokens, Mode, Pace, Provider, Window};
 const APP_ID: &str = "io.github.eduardafranca.CosmicAppletTokenBar";
 static AUTOSIZE_ID: std::sync::LazyLock<widget::Id> =
     std::sync::LazyLock::new(|| widget::Id::new("autosize-main"));
-const WIDTH: f32 = 340.0;
+const WIDTH: f32 = 360.0;
+const CHART_HEIGHT: f32 = 110.0;
 const ICON_SVG: &[u8] = include_bytes!("../../data/icons/io.github.eduardafranca.TokenBar-panel.svg");
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -213,7 +214,7 @@ impl Applet {
 
     // ---------------- main menu ----------------
     fn main_page(&self) -> Element<'_, Message> {
-        let mut col = Column::new().spacing(14).padding([12, 16]);
+        let mut col = Column::new().spacing(10).padding([12, 16]);
 
         let Some(p) = self.providers.first() else {
             let msg = self.error.clone().unwrap_or_else(|| {
@@ -251,7 +252,7 @@ impl Applet {
         // missing (e.g. no limits while rate limited) doesn't leave two dividers in a row.
         if !p.windows.is_empty() {
             col = col.push(divider::horizontal::default());
-            let mut windows = Column::new().spacing(16);
+            let mut windows = Column::new().spacing(12);
             for w in &p.windows {
                 let mut wc = Column::new()
                     .spacing(6)
@@ -297,8 +298,7 @@ impl Applet {
                         .spacing(12)
                         .push(stat("Today", fmt_money(c.today_cost), fmt_tokens(c.today_tokens)))
                         .push(stat("Last 30 days", fmt_money(c.month_cost), fmt_tokens(c.month_tokens))),
-                )
-                ;
+                );
             if self.preview_part == 1 {
                 return col.into();
             }
@@ -309,19 +309,25 @@ impl Applet {
     }
 
     fn footer<'a>(&'a self, p: Option<&'a Provider>) -> Element<'a, Message> {
-        let mut items = Column::new().spacing(0);
+        let mut items = Vec::new();
         if let Some(url) = p.and_then(|p| p.dashboard_url.clone()) {
-            items = items.push(menu_item("web-browser-symbolic", "Usage Dashboard", Message::OpenUrl(url)));
+            items.push(menu_item("web-browser-symbolic", "Usage Dashboard", Message::OpenUrl(url)));
         }
         if let Some(url) = p.and_then(|p| p.status.as_ref()).map(|s| s.url.clone()).filter(|u| !u.is_empty()) {
-            items = items.push(menu_item("network-transmit-receive-symbolic", "Status Page", Message::OpenUrl(url)));
+            items.push(menu_item("network-transmit-receive-symbolic", "Status Page", Message::OpenUrl(url)));
         }
-        items = items
-            .push(menu_item("view-refresh-symbolic", "Refresh", Message::Refresh))
-            .push(menu_item("utilities-system-monitor-symbolic", "Open Dashboard", Message::OpenDashboard))
-            .push(menu_item("emblem-system-symbolic", "Settings", Message::OpenSettings))
-            .push(menu_item("application-exit-symbolic", "Quit", Message::Quit));
-        Column::new().spacing(6).push(divider::horizontal::default()).push(items).into()
+        items.push(menu_item("view-refresh-symbolic", "Refresh", Message::Refresh));
+        items.push(menu_item("utilities-system-monitor-symbolic", "Open Dashboard", Message::OpenDashboard));
+        items.push(menu_item("emblem-system-symbolic", "Settings", Message::OpenSettings));
+        items.push(menu_item("application-exit-symbolic", "Quit", Message::Quit));
+
+        let mut rows = Column::new();
+        let mut items = items.into_iter();
+        while let Some(left) = items.next() {
+            let right = items.next().unwrap_or_else(|| widget::space().width(Length::Fill).into());
+            rows = rows.push(Row::new().spacing(8).push(left).push(right));
+        }
+        Column::new().spacing(6).push(divider::horizontal::default()).push(rows).into()
     }
 
     // ---------------- daily cost history (shown inline) ----------------
@@ -371,9 +377,9 @@ impl Applet {
             on_hover: Message::HoverDay,
         })
         .width(Length::Fill)
-        .height(Length::Fixed(130.0));
+        .height(Length::Fixed(CHART_HEIGHT));
         let y_axis = Column::new()
-            .height(Length::Fixed(130.0))
+            .height(Length::Fixed(CHART_HEIGHT))
             .width(Length::Fixed(40.0))
             .align_x(Alignment::End)
             .push(secondary(fmt_value(peak)))
@@ -420,8 +426,12 @@ impl Applet {
                             .push(swatch)
                             .push(
                                 Column::new()
-                                    .push(text::caption(m.name.clone()))
-                                    .push(secondary(format!("{} · {} tokens", fmt_money(m.cost), fmt_tokens(m.tokens))))
+                                    .width(Length::Fill)
+                                    .push(spread(
+                                        text::caption(m.name.clone()).into(),
+                                        secondary(format!("{} · {} tokens", fmt_money(m.cost), fmt_tokens(m.tokens)))
+                                            .into(),
+                                    ))
                                     .push(secondary(format!(
                                         "in {} · out {} · cache read {} · write {}",
                                         fmt_tokens(m.input),
