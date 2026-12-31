@@ -3,3 +3,4 @@ __pycache__/
 applet/target/
 applet/.deps/
 dist/
+docs/decisions/
