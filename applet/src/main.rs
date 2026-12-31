@@ -3,6 +3,8 @@
 
 mod chart;
 mod data;
+#[cfg(test)]
+mod popup_test;
 
 use std::time::{Duration, Instant};
 
@@ -38,7 +40,6 @@ struct Applet {
     last_refresh: Option<Instant>,
     /// Last time the popup was opened.
     last_open: Option<Instant>,
-    selected: usize,
     metric: Metric,
     day: Option<usize>,
     /// `--preview out.png`: render the popup in a normal window, save a screenshot, exit.
@@ -53,7 +54,6 @@ enum Message {
     Tick,
     Refresh,
     Loaded(Result<Vec<Provider>, String>),
-    SelectProvider(usize),
     SetMetric(Metric),
     HoverDay(usize),
     OpenDashboard,
@@ -193,10 +193,6 @@ impl Applet {
         Task::batch([cosmic::task::message(cosmic::Action::Surface(popup)), self.load(Mode::Normal)])
     }
 
-    fn current(&self) -> Option<&Provider> {
-        self.providers.get(self.selected).or_else(|| self.providers.first())
-    }
-
     fn updated_label(&self, p: &Provider) -> String {
         if self.loading {
             return "Refreshing…".into();
@@ -219,31 +215,7 @@ impl Applet {
     fn main_page(&self) -> Element<'_, Message> {
         let mut col = Column::new().spacing(14).padding([12, 16]);
 
-        // provider switcher (only with more than one provider)
-        if self.providers.len() > 1 {
-            let mut tabs = Row::new().spacing(6);
-            for (i, p) in self.providers.iter().enumerate() {
-                let used = p.windows.first().map(|w| w.used_percent).unwrap_or(0.0);
-                let tab = Column::new()
-                    .spacing(4)
-                    .align_x(Alignment::Center)
-                    .push(text::body(p.name.clone()))
-                    .push(bar(used, brand(&p.id), None));
-                let b = button::custom(tab)
-                    .padding([6, 10])
-                    .width(Length::Fill)
-                    .on_press(Message::SelectProvider(i))
-                    .class(if i == self.selected {
-                        cosmic::theme::Button::Suggested
-                    } else {
-                        cosmic::theme::Button::Text
-                    });
-                tabs = tabs.push(b);
-            }
-            col = col.push(tabs).push(divider::horizontal::default());
-        }
-
-        let Some(p) = self.current() else {
+        let Some(p) = self.providers.first() else {
             let msg = self.error.clone().unwrap_or_else(|| {
                 if self.loading {
                     "Loading…".into()
@@ -522,7 +494,6 @@ impl cosmic::Application for Applet {
             updated: None,
             last_refresh: None,
             last_open: None,
-            selected: 0,
             metric: Metric::Cost,
             day: None,
         };
@@ -562,9 +533,6 @@ impl cosmic::Application for Applet {
                         self.providers = p;
                         self.error = None;
                         self.updated = Some(Instant::now());
-                        if self.selected >= self.providers.len() {
-                            self.selected = 0;
-                        }
                         if self.preview.is_some() {
                             return Task::perform(tokio::time::sleep(Duration::from_millis(1500)), |_| {
                                 cosmic::Action::App(Message::Capture)
@@ -573,10 +541,6 @@ impl cosmic::Application for Applet {
                     }
                     Err(e) => self.error = Some(e),
                 }
-            }
-            Message::SelectProvider(i) => {
-                self.selected = i;
-                self.day = None;
             }
             Message::SetMetric(m) => self.metric = m,
             Message::HoverDay(i) => self.day = Some(i),
